@@ -102,7 +102,9 @@
     ru: ["Объяснение на русском", "Перевести объяснение"], ur: ["اردو میں وضاحت", "وضاحت کا ترجمہ کریں"] };
   const KEY = "practice_app_lang";
   const browser = (navigator.language || "").slice(0, 2).toLowerCase();
-  let lang = localStorage.getItem(KEY) || "bn";
+  let chosen = localStorage.getItem(KEY) || "bn", lang = chosen;
+  /* exam mode (timed test screens) always shows the official language, English */
+  const inExam = () => document.body.classList.contains("exam") || !!document.getElementById("tm") || !!document.getElementById("ex-time");
   const tr = s => { const row = T[s]; const i = ORDER.indexOf(lang); return row && i >= 0 ? row[i] : null; };
 
   /* translate interface text in place (exact matches only, so content is never changed) */
@@ -184,8 +186,8 @@
   /* menu */
   function menu() {
     const w = document.createElement("div"); w.className = "lang-pick";
-    w.innerHTML = `<label title="Language">🌐 <select aria-label="Language">${LANGS.map(([c, n]) => `<option value="${c}" ${c === lang ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
-    w.querySelector("select").onchange = e => { lang = e.target.value; localStorage.setItem(KEY, lang); document.documentElement.lang = lang;
+    w.innerHTML = `<label title="Language">🌐 <select aria-label="Language">${LANGS.map(([c, n]) => `<option value="${c}" ${c === chosen ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+    w.querySelector("select").onchange = e => { chosen = lang = e.target.value; localStorage.setItem(KEY, lang); document.documentElement.lang = lang;
       document.querySelectorAll(".lang-box").forEach(b => b.remove()); run(); };
     return w;
   }
@@ -196,10 +198,10 @@
     if (host) host.appendChild(menu()); else { const m = menu(); m.classList.add("float"); document.body.appendChild(m); }
   }
   let busy = false;
-  function run() { if (busy) return; busy = true; try { placeMenu(); walk(document.body); decorate(document); } finally { busy = false; } }
+  function run() { if (busy) return; busy = true; try { const ex = inExam(); lang = ex ? "en" : chosen; document.body.classList.toggle("lang-exam", ex); document.documentElement.lang = lang; placeMenu(); walk(document.body); decorate(document); } finally { busy = false; } }
   const css = document.createElement("style");
   css.textContent = `.lang-pick{display:inline-flex;align-items:center;margin-left:8px;font-size:14px}.lang-pick select{font:inherit;padding:3px 6px;border-radius:8px;border:1px solid #c3c8d4;background:#fff;color:#1b1b1b}
-   .home-tools{display:inline-flex;align-items:center;margin-left:8px;padding:4px 10px;border-radius:8px;background:#F6C945;color:#0E3B2C !important;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}.home-tools:before{content:"🏠";margin-right:5px}body.exam .home-tools{display:none}
+   .home-tools{display:inline-flex;align-items:center;margin-left:8px;padding:4px 10px;border-radius:8px;background:#F6C945;color:#0E3B2C !important;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap}.home-tools:before{content:"🏠";margin-right:5px}body.exam .home-tools,body.lang-exam .home-tools,body.lang-exam .lang-pick{display:none !important}
    .lang-pick.float{position:fixed;top:10px;right:12px;z-index:50}.lang-box{margin-top:16px;padding:12px 14px;border:1.5px dashed #1F7A4D;border-radius:10px;background:#f6faf3}
    .lang-out{white-space:pre-wrap;margin:6px 0}td.pron span.bnshow{white-space:nowrap} body.lang-nobn .fb div.bn, body.lang-nobn .fb h4.bnh, body.lang-nobn .bncol:not(.bnshow), body.lang-nobn td.pron span.bn:not(.bnshow){display:none}`;
   document.head.appendChild(css);
