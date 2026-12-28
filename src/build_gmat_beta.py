@@ -211,14 +211,36 @@ for it in (m1, m2, m3, m4):
     it["set"] = "msr1"; DI.append(it)
 
 import random
+# ---------------- forms 2-10: generated Quant + DI, hand-written Verbal ----------------
+from gen_gmat import make_form
+import verbal_a, verbal_b, verbal_c
+VF = {**verbal_a.FORMS, **verbal_b.FORMS, **verbal_c.FORMS}
+FORM_IDS = [None]
+CR_BN = "যুক্তিটি কোন বিকল্পে সবচেয়ে বেশি প্রভাবিত হয় তা দেখুন।"; RC_BN = "উত্তরটি অনুচ্ছেদের তথ্যের সাথে মেলে।"
+for k in range(2, 11):
+    fq, fdi, fsets = make_form(k); SETS.update(fsets)
+    fv = []
+    for skill, stem, right, wrongs in VF[k]["cr"]:
+        fv.append(mc("v", 2, "Critical Reasoning", skill, stem, right, [(w, "This does not answer what the question asks.") for w in wrongs],
+                     "Find the conclusion and the evidence, then test each option against them.", "Pick the option that changes the link between evidence and conclusion.", CR_BN, numeric=False))
+    for j, (html, qs) in enumerate(VF[k]["rc"]):
+        sid = f"rc{k}_{j}"; SETS[sid] = {"html": html}
+        for skill, q, right, wrongs in qs:
+            it = mc("v", 2, "Reading Comprehension", skill, q, right, [(w, "Not supported by the passage.") for w in wrongs], "Find the lines in the passage that support the answer.", "Choose what the passage supports, not what only sounds reasonable.", RC_BN, numeric=False)
+            it["set"] = sid; fv.append(it)
+    assert (len(fq), len(fv), len(fdi)) == (21, 23, 20), (k, len(fq), len(fv), len(fdi))
+    FORM_IDS.append((fq, fv, fdi))
+    Q.extend(fq); V.extend(fv); DI.extend(fdi)
 for pre, arr in (("q", Q), ("v", V), ("di", DI)):
     for i, it in enumerate(arr, 1):
-        it["id"] = f"{pre}{i:02d}"
+        it["id"] = f"{pre}{i:03d}"
         if it.pop("shuffle", False):  # spread correct text answers over A-E (seeded, stable)
             rng = random.Random(it["id"] + "gmat-beta"); order = list(range(len(it["opts"]))); rng.shuffle(order)
             it["opts"] = [it["opts"][k] for k in order]; it["why"] = [it["why"][k] for k in order]; it["ans"] = order.index(it["ans"])
-assert (len(Q), len(V), len(DI)) == (21, 23, 20), (len(Q), len(V), len(DI))
-data = {"q": Q, "v": V, "di": DI, "sets": SETS, "forms": [{"q": [x["id"] for x in Q], "v": [x["id"] for x in V], "di": [x["id"] for x in DI]}], "beta": True,
+assert (len(Q), len(V), len(DI)) == (210, 230, 200), (len(Q), len(V), len(DI))
+forms = [{"q": [x["id"] for x in Q[:21]], "v": [x["id"] for x in V[:23]], "di": [x["id"] for x in DI[:20]]}]
+forms += [{"q": [x["id"] for x in fq], "v": [x["id"] for x in fv], "di": [x["id"] for x in fdi]} for fq, fv, fdi in FORM_IDS[1:]]
+data = {"q": Q, "v": V, "di": DI, "sets": SETS, "forms": forms, "beta": False,
         "built": "2026-12-20"}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "GMAT Practice App", "data.js")
 open(out, "w", encoding="utf-8").write("window.GMAT = " + json.dumps(data, ensure_ascii=False) + ";\n")
