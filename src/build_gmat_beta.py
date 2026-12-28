@@ -6,7 +6,23 @@ from gmat_lib import mc, ds, multi, table
 
 Q, V, DI, SETS = [], [], [], {}
 
-def q(*a, **k): Q.append(mc("q", *a, **k))
+from fractions import Fraction as _F
+_POS = [1, 3, 0, 4, 2]  # target position of the right answer, cycling, so sorted numeric options do not cluster on C
+def q(d, dom, skill, text, right, wrongs, *rest, **k):
+    t = _POS[len(Q) % 5]; R = _F(right)
+    pool = [(v, w) for v, w in wrongs if _F(v) != R]
+    below = sorted([x for x in pool if _F(x[0]) < R], key=lambda x: -_F(x[0])); above = sorted([x for x in pool if _F(x[0]) > R], key=lambda x: _F(x[0]))
+    integral = R.denominator == 1; slip = "A computation slip. Recheck each step."
+    def synth(sign, n):
+        out, kk, used = [], 1, {_F(v) for v, _ in pool} | {R}
+        while len(out) < n:
+            v = R * (1 + sign * _F(kk, 5)) if not integral else R + sign * kk * max(1, abs(R) // 5)
+            if integral: v = _F(round(v))
+            if v not in used and (R <= 0 or v >= 0 or kk > 8): used.add(v); out.append((v.numerator if v.denominator == 1 else str(v), slip))
+            kk += 1
+        return out
+    lo = below[:t] + synth(-1, max(0, t - len(below))); hi = above[:4 - t] + synth(1, max(0, 4 - t - len(above)))
+    Q.append(mc("q", d, dom, skill, text, right, lo + hi, *rest, **k))
 def v(*a, **k): V.append(mc("v", *a, numeric=False, **k))
 
 # ---------------- Quantitative Reasoning (21) ----------------
