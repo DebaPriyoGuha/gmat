@@ -1,6 +1,6 @@
 # Free GMAT Focus Practice
 
-10 full model tests in the real GMAT Focus format: Quantitative Reasoning (21), Verbal Reasoning (23) and Data Insights (20), 45 minutes each, with section order choice, optional break, Review & Edit and a score estimate. Every question has a full solution. Free, no sign-up, no ads.
+20 full model tests in the real GMAT Focus format: Quantitative Reasoning (21), Verbal Reasoning (23) and Data Insights (20), 45 minutes each, with section order choice, optional break, Review & Edit and a score estimate. Every question has a full solution. Free, no sign-up, no ads.
 
 **Live:** https://debapriyoguha.github.io/gmat/
 

@@ -454,7 +454,7 @@ function copyCoffee(b) {
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeCoffee(); });
 
 /* ---------- update checker ---------- */
-const APP_VERSION = "2026.12.29.2";
+const APP_VERSION = "2027.01.02.1";
 const ONLINE_URL = "https://debapriyoguha.github.io/gmat/";
 const ZIP_URL = "https://github.com/DebaPriyoGuha/gmat/releases/latest/download/gmat-practice.zip";
 function isOnlineCopy() { return location.protocol === "https:" && location.hostname.endsWith("github.io"); }

@@ -1,5 +1,6 @@
-"""GMAT Focus beta: ONE full model test (Quant 21, Verbal 23, Data Insights 20) for the existing engine.
-Writes ../GMAT Practice App/data.js   Run: python3 build_gmat_beta.py"""
+"""GMAT Focus: 20 full model tests (each Quant 21, Verbal 23, Data Insights 20) for the existing engine.
+Form 1 is hand-written below; forms 2-20 use generated Quant and DI (gen_gmat.py) and hand-written Verbal (verbal_a-e.py).
+No question repeats across the 20 forms. Writes ../GMAT Practice App/data.js   Run: python3 build_gmat_beta.py"""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gmat_lib import mc, ds, multi, table
@@ -211,24 +212,45 @@ for it in (m1, m2, m3, m4):
     it["set"] = "msr1"; DI.append(it)
 
 import random
-# ---------------- forms 2-10: generated Quant + DI, hand-written Verbal ----------------
-from gen_gmat import make_form
-import verbal_a, verbal_b, verbal_c
-VF = {**verbal_a.FORMS, **verbal_b.FORMS, **verbal_c.FORMS}
+# ---------------- forms 2-20: generated Quant + DI, hand-written Verbal ----------------
+from gen_gmat import make_form, fp
+import verbal_a, verbal_b, verbal_c, verbal_d, verbal_e
+VF = {**verbal_a.FORMS, **verbal_b.FORMS, **verbal_c.FORMS, **verbal_d.FORMS, **verbal_e.FORMS}
+USED = {fp(x) for x in Q + DI if not x.get("set")}  # form 1 questions count as used
+CR_TIP = {"Weaken": "Find the gap between the evidence and the conclusion, then pick the fact that widens it, often another cause.", "Strengthen": "Pick the fact that closes the gap between the evidence and the conclusion, often by ruling out another cause.",
+          "Assumption": "Negate each option. The right one, once negated, makes the argument fall apart.", "Flaw": "Name the gap in the reasoning in your own words before you read the options.",
+          "Evaluate": "Pick the question whose two possible answers would push the conclusion in opposite directions.", "Boldface": "Label each bold part (conclusion, evidence for it, or a view the author opposes) before you read the options.",
+          "Inference": "The answer must follow from the statements alone. Reject anything stronger or wider than what is given.", "Paradox": "Find a fact that lets both surprising statements be true at the same time.",
+          "Complete the argument": "The blank must finish the author's own line of reasoning.", "Method": "Describe how the argument works, not what it says."}
+RC_TIP = {"Main idea": "The right answer covers the whole passage, not one paragraph.", "Detail": "Find the exact lines. The right answer restates them.", "Inference": "The right answer is a small step from the text, never a leap.",
+          "Function": "Ask why the author put the sentence there.", "Application": "Match the structure of the idea, not its topic.", "Tone": "Watch the author's qualifiers and word choices.",
+          "Structure": "Map each paragraph's job before you read the options.", "Strengthen": "Find the claim first, then the fact that supports it most directly.", "Weaken": "Find the claim first, then the fact that most directly undercuts it."}
 FORM_IDS = [None]
 CR_BN = "যুক্তিটি কোন বিকল্পে সবচেয়ে বেশি প্রভাবিত হয় তা দেখুন।"; RC_BN = "উত্তরটি অনুচ্ছেদের তথ্যের সাথে মেলে।"
-for k in range(2, 11):
-    fq, fdi, fsets = make_form(k); SETS.update(fsets)
+for k in range(2, 21):
+    fq, fdi, fsets = make_form(k, USED); SETS.update(fsets)
     fv = []
-    for skill, stem, right, wrongs in VF[k]["cr"]:
+    for row in VF[k]["cr"]:
+        if len(row) == 6:  # forms 11-20: (skill, diff, stem, right, why right, [(wrong, why wrong)])
+            skill, d, stem, right, rw, wr = row
+            it = mc("v", d, "Critical Reasoning", skill, stem, right, wr, rw, CR_TIP.get(skill, CR_TIP["Inference"]), CR_BN, numeric=False); it["why"][it["ans"]] = "Correct. " + rw; fv.append(it); continue
+        skill, stem, right, wrongs = row
         fv.append(mc("v", 2, "Critical Reasoning", skill, stem, right, [(w, "This does not answer what the question asks.") for w in wrongs],
                      "Find the conclusion and the evidence, then test each option against them.", "Pick the option that changes the link between evidence and conclusion.", CR_BN, numeric=False))
     for j, (html, qs) in enumerate(VF[k]["rc"]):
         sid = f"rc{k}_{j}"; SETS[sid] = {"html": html}
-        for skill, q, right, wrongs in qs:
+        for row in qs:
+            if len(row) == 6:
+                skill, d, q, right, rw, wr = row
+                it = mc("v", d, "Reading Comprehension", skill, q, right, wr, rw, RC_TIP.get(skill, RC_TIP["Inference"]), RC_BN, numeric=False); it["why"][it["ans"]] = "Correct. " + rw
+                it["set"] = sid; fv.append(it); continue
+            skill, q, right, wrongs = row
             it = mc("v", 2, "Reading Comprehension", skill, q, right, [(w, "Not supported by the passage.") for w in wrongs], "Find the lines in the passage that support the answer.", "Choose what the passage supports, not what only sounds reasonable.", RC_BN, numeric=False)
             it["set"] = sid; fv.append(it)
     assert (len(fq), len(fv), len(fdi)) == (21, 23, 20), (k, len(fq), len(fv), len(fdi))
+    if k >= 11:  # unreleased forms 11-20: each letter A-E is the Verbal answer 4 or 5 times per form (forms 1-10 keep their released order)
+        rs = random.Random(f"gmat-verbal-form{k}"); slots = [0, 1, 2, 3, 4] * 4 + rs.sample(range(5), 3); rs.shuffle(slots)
+        for it, t in zip(fv, slots): it["target"] = t
     FORM_IDS.append((fq, fv, fdi))
     Q.extend(fq); V.extend(fv); DI.extend(fdi)
 for pre, arr in (("q", Q), ("v", V), ("di", DI)):
@@ -236,12 +258,31 @@ for pre, arr in (("q", Q), ("v", V), ("di", DI)):
         it["id"] = f"{pre}{i:03d}"
         if it.pop("shuffle", False):  # spread correct text answers over A-E (seeded, stable)
             rng = random.Random(it["id"] + "gmat-beta"); order = list(range(len(it["opts"]))); rng.shuffle(order)
+            if "target" in it: order.remove(it["ans"]); order.insert(it["target"], it["ans"])  # right answer lands on its balanced slot
+            it.pop("target", None)
             it["opts"] = [it["opts"][k] for k in order]; it["why"] = [it["why"][k] for k in order]; it["ans"] = order.index(it["ans"])
-assert (len(Q), len(V), len(DI)) == (210, 230, 200), (len(Q), len(V), len(DI))
+assert (len(Q), len(V), len(DI)) == (420, 460, 400), (len(Q), len(V), len(DI))
 forms = [{"q": [x["id"] for x in Q[:21]], "v": [x["id"] for x in V[:23]], "di": [x["id"] for x in DI[:20]]}]
 forms += [{"q": [x["id"] for x in fq], "v": [x["id"] for x in fv], "di": [x["id"] for x in fdi]} for fq, fv, fdi in FORM_IDS[1:]]
+# Keep released ids stable: saved history is keyed by id. A released item whose content changed
+# (a repeated question that was redrawn) keeps its old content under its old id; the new question
+# gets a fresh id at the end and the form points to it.
+_rel = os.path.join(os.path.dirname(os.path.abspath(__file__)), "released_v10_data.js")
+if os.path.exists(_rel):
+    _t = open(_rel, encoding="utf-8").read(); REL = json.loads(_t[_t.index("=") + 1:].rstrip().rstrip(";"))
+    _key = lambda x: json.dumps({a: b for a, b in x.items() if a != "id"}, sort_keys=True, ensure_ascii=False)
+    for pre, arr, fk in (("q", Q, "q"), ("v", V, "v"), ("di", DI, "di")):
+        rm = {x["id"]: x for x in REL[pre]}; swap = {}
+        for i, it in enumerate(list(arr)):
+            old = rm.get(it["id"])
+            if old and _key(old) != _key(it):
+                new = dict(it); new["id"] = f"{pre}{len(arr) + 1:03d}"; swap[it["id"]] = new["id"]
+                arr[i] = old; arr.append(new)
+        for f in forms:
+            f[fk] = [swap.get(x, x) for x in f[fk]]
+        if swap: print(f"{pre}: {len(swap)} redrawn released items moved to new ids")
 data = {"q": Q, "v": V, "di": DI, "sets": SETS, "forms": forms, "beta": False,
-        "built": "2026-12-20"}
+        "built": "2027-01-02"}
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "GMAT Practice App", "data.js")
 open(out, "w", encoding="utf-8").write("window.GMAT = " + json.dumps(data, ensure_ascii=False) + ";\n")
 print("wrote", out, len(Q), len(V), len(DI))
